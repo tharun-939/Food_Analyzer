@@ -1,0 +1,44 @@
+# AI Training and Datasets - EXCLUDE COMPLETELY
+ai_training/
+**pycache**/
+*.pyc
+*.pyo
+*.pyd
+
+# Python environments
+backend/venv/
+venv/
+env/
+.venv/
+
+# Node modules
+frontend/node_modules/
+frontend/.vite/
+
+# Uploads directory
+backend/uploads/
+
+# Environment variables
+.env
+.env.local
+
+# OS specific
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Build artifacts
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+backend/runs/
+
+# Temporary files
+*.tmp
+*.log

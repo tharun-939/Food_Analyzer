@@ -1,0 +1,56 @@
+Diagnostic report for food/non-food prediction mismatch
+======================================================
+
+Date: 2026-06-20
+
+1) Compared inference flows
+- ai_training/test_model.py
+  - Loads model from ai_training/runs/food_vs_non_food/weights/best.pt
+  - Uses model(str(image_path))
+  - Reads result.probs.top1 and result.probs.top1conf
+  - Uses result.names mapping directly
+- backend/app/services/food_classifier.py
+  - Loads backend/food_non_food_classifier.pt (or fallback to ai_training run weights)
+  - Uses model(str(path), imgsz=224)
+  - Reads probs.top1 / probs.top1conf
+  - Uses model.names / result.names mapping directly
+- backend/app/routes/food.py
+  - Before fix: used FoodDetector.detect() from backend/app/services/food_detector.py
+  - That path used a different default model (yolov8n-cls.pt), custom keyword-based logic,
+    and a different interpretation of labels than the training script.
+- frontend App.jsx
+  - Uses API response fields data.is_food and data.confidence_score
+  - Does not override labels with custom mappings beyond the API response itself.
+
+2) Verified behavior on the same image
+- Image checked: ai_training/dataset/val/food/0_10.jpg
+- Result from ai_training/test_model.py:
+  - prediction = food
+  - confidence = 0.9999967813491821
+- Result from backend/app/services/food_classifier.py:
+  - prediction = food
+  - confidence = 1.0
+- Result from backend/app/services/food_detector.py (before fix):
+  - is_food = false
+  - predicted_label = bell_pepper
+  - confidence_score = 0.9335
+
+3) Root cause
+The browser/API flow in backend/app/routes/food.py was using the generic FoodDetector service,
+which loads yolov8n-cls.pt and applies keyword-based rules that do not match the trained
+food_vs_non_food classifier used by ai_training/test_model.py. This caused the prediction
+value returned to the frontend to diverge from the verified model output.
+
+4) Exact fix applied
+- Updated backend/app/routes/food.py to use the verified backend/app/services/food_classifier.py
+  inference path for /food/analyze instead of the generic FoodDetector.
+- Added debug logging for uploaded filenames, image sizes, model path, class index, class names,
+  confidence, and final prediction in the classifier and API routes.
+- Added frontend debug logging to confirm the response payload used by the UI.
+
+5) Verification after fix
+- The classifier service now reproduces the same prediction as ai_training/test_model.py on the
+  same image:
+  - class_index = 0
+  - class_names = {0: 'food', 1: 'non_food'}
+  - final_prediction = food
